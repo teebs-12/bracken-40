@@ -1,0 +1,9 @@
+build/
+tools/
+.DS_Store
+*.dSYM/
+tests/dc
+tests/power
+tests/slopes
+tests/sweep
+tests/sweep.txt

@@ -1,0 +1,47 @@
+# Builds and tests the plugin on GitHub's own Mac and Windows computers
+name: Build
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, name: Windows, targets: AmpPlugin_VST3 rigtest }
+          - { os: macos-14, name: Mac, targets: AmpPlugin_VST3 AmpPlugin_AU rigtest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel 4 --target ${{ matrix.targets }}
+      - name: Check it needs no extra Microsoft files
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          F=$(find build/AmpPlugin_artefacts/Release/VST3 -path '*x86_64-win*' -name '*.vst3' -type f)
+          if grep -aiqE 'vcruntime140|msvcp140' "$F"; then echo "It still needs the Visual C++ files"; exit 1; fi
+      - name: Test the sound
+        shell: bash
+        run: |
+          mkdir -p testout
+          build/rigtest_artefacts/Release/rigtest test testout
+      - name: Add the credits and licence
+        shell: bash
+        run: |
+          for f in build/AmpPlugin_artefacts/Release/VST3/*.vst3 build/AmpPlugin_artefacts/Release/AU/*.component; do
+            [ -d "$f" ] || continue
+            mkdir -p "$f/Contents/Resources"
+            cp CREDITS.md LICENSE "$f/Contents/Resources/"
+            if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - "$f"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bracken-40-${{ matrix.name }}
+          path: |
+            build/AmpPlugin_artefacts/Release/VST3
+            build/AmpPlugin_artefacts/Release/AU
