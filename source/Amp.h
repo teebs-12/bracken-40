@@ -27,12 +27,17 @@ public:
     double spkRe = 6.4, spkFs = 55, spkQ = 4.0, spkRp = 32, spkLe = .45e-3, spkRle = 28;              // EST a pair of 16 ohm speakers
 
     void prepare (double sampleRate) {
-        fs = sampleRate; build(); settle();
-        for (int c = 0; c < 3; ++c) { auto t = std::make_unique<ValveAmp> (*this); if (c != ctl.circuit) { t->ctl.circuit = c; t->build(); t->settle(); } for (int k = 0; k < nS; ++k) idle[c][k] = t->st[k].ind ? t->hist[k] : t->hist[k] / t->st[k].g; }
+        fs = sampleRate; resting = false; build(); settle();
+        for (int c = 0; c < 3; ++c) { auto t = std::make_unique<ValveAmp> (*this); if (c != ctl.circuit) { t->ctl.circuit = c; t->build(); t->settle(); } for (int k = 0; k < nS; ++k) idle[c][k] = t->st[k].ind ? t->hist[k] : t->hist[k] / t->st[k].g; idleV[c] = t->vPort; idleI[c] = t->iPort; idleP[c] = t->pOld; }
+        rest();
+    }
+    void rest() {                                                   // straight to the circuit's resting state, with nothing ringing on
+        const int c = ctl.circuit; for (int k = 0; k < nS; ++k) { lastLook[k] = idle[c][k]; hist[k] = st[k].ind ? idle[c][k] : idle[c][k] * st[k].g; if (k == iB1) bpV = idle[c][k]; if (k == iSC1) scV = idle[c][k]; }
+        vPort = vPrev = idleV[c]; iPort = idleI[c]; pOld = idleP[c]; out = 0; resting = true; still = 0;
     }
     void setControls (const Controls& c) {
         const int from = ctl.circuit, to = c.circuit; double was[maxS]; if (from != to) for (int k = 0; k < nS; ++k) was[k] = st[k].g;
-        ctl = c; build(); if (from == to) return;
+        ctl = c; resting = false; build(); if (from == to) return;
         // changing circuit: every capacitor keeps its signal but moves to the new circuit's resting voltage, so the switch doesn't thump
         for (int k = 0; k < nS; ++k) { const double shift = idle[to][k] - idle[from][k]; if (st[k].ind) hist[k] += shift; else if (was[k] > 0) hist[k] = (hist[k] / was[k] + shift) * st[k].g; }
     }
@@ -43,6 +48,14 @@ public:
         step();
         if (! finite (out) || std::abs (out) > 500.0) { ++resets; settle(); return 0.0; }   // never let bad numbers through
         return out;
+    }
+    // With nothing coming in, the circuit settles and its answer stops changing, so there's no need to keep solving it
+    bool atRest() const { return resting; }
+    double restingOut() const { return out; }
+    void watch (bool quiet, int n) {                                // after every few samples: has anything moved since the last look?
+        resting = false; if (! quiet) { still = 0; return; } if ((still += n) < 256) return;
+        double moved = 0; for (int k = 0; k < nS; ++k) { const double x = st[k].ind ? hist[k] : hist[k] / st[k].g; moved = std::max (moved, std::abs (x - lastLook[k])); lastLook[k] = x; }
+        still = 0; resting = moved < 5e-7 && std::abs (out) < 5e-6;      // volts (amps for coils), in over a millisecond
     }
     // readouts for tests
     double node (int n) const { double s = 0; for (int k = 0; k < nS; ++k) s += XS[n][k] * hist[k]; for (int k = 0; k < nU; ++k) s += XU[n][k] * u[k]; for (int k = 0; k < nP; ++k) s -= XP[n][k] * iPort[k]; return s; }
@@ -240,6 +253,7 @@ private:
         for (int k = 0; k < nS; ++k) { const double g = st[k].g; hist[k] = be ? (st[k].ind ? hist[k] + g * vs[k] : g * vs[k]) : (st[k].ind ? hist[k] + 2 * g * vs[k] : 2 * g * vs[k] - hist[k]); }
     }
     double out = 0;
+    bool resting = false; int still = 0; std::array<double, maxS> lastLook {}; std::array<double, nP> idleV[3] {}, idleI[3] {}, idleP[3] {};
     int iB1 = -1, iSC1 = -1;
     void settle() {
         // find the idle state with big, heavily damped steps, then hand it to the real-time solver

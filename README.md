@@ -68,7 +68,11 @@ Download the zip for your system from the [Releases page](https://github.com/tee
 
 Copy the `Bracken 40.vst3` folder to `C:\Program Files\Common Files\VST3`. Windows may warn of an unknown publisher, because the plugin is not signed.
 
-The Windows version has passed the automated tests but has not yet been played on a physical computer. Please [report any problems](https://github.com/teebs-12/bracken-40/issues).
+### Linux (64-bit Intel or AMD, Ubuntu 22.04 or newer, or similar)
+
+Copy the `Bracken 40.vst3` folder to `~/.vst3`, creating that folder if it does not exist.
+
+The Windows and Linux versions are tested automatically but have had little or no use on physical computers. Please [report any problems](https://github.com/teebs-12/bracken-40/issues).
 
 ## Recommended settings
 
@@ -80,7 +84,15 @@ The Windows version has passed the automated tests but has not yet been played o
 
 ## Building from source
 
-Requires [CMake](https://cmake.org) 3.25 or later, plus Xcode's command line tools on a Mac or Visual Studio 2022 on Windows. JUCE downloads automatically.
+Requires [CMake](https://cmake.org) 3.25 or later, plus Xcode's command line tools on a Mac, Visual Studio 2022 on Windows, or GCC on Linux. JUCE downloads automatically.
+
+On Ubuntu or Debian, install the libraries first:
+
+```
+sudo apt install build-essential git libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev
+```
+
+Then, on any system:
 
 ```
 git clone https://github.com/teebs-12/bracken-40.git

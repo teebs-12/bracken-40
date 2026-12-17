@@ -45,7 +45,7 @@ void AmpProcessor::prepareToPlay (double sr, int n) {
     const double R0 = 8e3, L = 3, C = 600e-12, k = 2 * sr; auto poly = [&] (double Rl, double* d) { const double a = L * C, b = R0 * C + L / Rl, c = 1 + R0 / Rl; d[0] = a * k * k + b * k + c; d[1] = 2 * c - 2 * a * k * k; d[2] = a * k * k - b * k + c; };
     double hi[3], lo[3]; const double pots = 180e3; auto with = [pots] (double r) { return r * pots / (r + pots); }; poly (with (1e6), hi); poly (with (100e3), lo); pickup = {}; pickup.b0 = hi[0] / lo[0]; pickup.b1 = hi[1] / lo[0]; pickup.b2 = hi[2] / lo[0]; pickup.a1 = lo[1] / lo[0]; pickup.a2 = lo[2] / lo[0];
 }
-void AmpProcessor::reset() { if (over) over->reset(); conv.reset(); if (room) room->conv.reset(); oldRoom.reset(); }
+void AmpProcessor::reset() { engine.reset(); pickup.x1 = pickup.x2 = pickup.y1 = pickup.y2 = 0; if (over) over->reset(); conv.reset(); if (room) room->conv.reset(); oldRoom.reset(); }
 void AmpProcessor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) {
     juce::ScopedNoDenormals nd; const int total = b.getNumSamples(), nin = getMainBusNumInputChannels(), nout = getMainBusNumOutputChannels(); if (total == 0 || over == nullptr) return;
     inGain.setTargetValue (juce::Decibels::decibelsToGain (pIn->load())); outGain.setTargetValue (juce::Decibels::decibelsToGain (pOut->load())); cabMix.setTargetValue (*pCab > .5f); loadMix.setTargetValue (*pLoad > .5f); roomMix.setTargetValue (roomTarget()); level.setTargetValue (levelFor (target()));
