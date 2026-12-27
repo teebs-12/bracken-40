@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><canvas id="c"></canvas>
+<script>
+// skin.html?look=a            draws the finished picture
+// skin.html?look=a&export=1   writes a skin (see export.js)
+window.onerror = (m, s, l, c) => { window.__err = m + ' ' + s + ':' + l + ':' + c; };
+const q = new URLSearchParams(location.search); window.__export = q.get('export') === '1'; window.__S = +(q.get('scale') || (window.__export ? 3 : 2));
+const faces = [['PT Sans', 'PT_Sans-Web-Regular.ttf', '400'], ['PT Sans', 'PT_Sans-Web-Bold.ttf', '700'], ['Arvo', 'Arvo-Regular.ttf', '400'], ['Arvo', 'Arvo-Bold.ttf', '700'],
+  ['Crimson Text', 'CrimsonText-SemiBold.ttf', '600'], ['Crimson Text', 'CrimsonText-Bold.ttf', '700'], ['Crimson Text', 'CrimsonText-Italic.ttf', '400', 'italic']];
+const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('missing ' + src)); document.body.appendChild(s); });
+(async () => {
+  try {
+    for (const [fam, file, weight, st] of faces) { const f = new FontFace(fam, `url(../fonts/${file})`, { weight, style: st || 'normal' }); await f.load(); document.fonts.add(f); }
+    await load('lib.js'); if (window.__export) await load('export.js'); await load(q.get('look') + '.js');
+    if (window.__export) window.__finish({ name: ({ a: 'Fern green', b: 'Pressed specimen', c: 'Dark combo' })[q.get('look')] || q.get('look') }); window.__done = true;
+  } catch (e) { window.__err = String(e && e.stack || e); }
+})();
+</script>

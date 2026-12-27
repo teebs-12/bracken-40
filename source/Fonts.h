@@ -13,7 +13,8 @@ inline bool ownFonts() { return ! onMac || ! edition::macFontsOnMac || juce::Sys
 inline juce::Typeface::Ptr lato (bool bold) {
     static const auto r = juce::Typeface::createSystemTypefaceFor (PluginData::LatoRegular_ttf, PluginData::LatoRegular_ttfSize), b = juce::Typeface::createSystemTypefaceFor (PluginData::LatoBold_ttf, PluginData::LatoBold_ttfSize); return bold ? b : r;
 }
-inline juce::FontOptions font (float h, bool bold = false) { return ownFonts() ? juce::FontOptions (lato (bold)).withHeight (h) : juce::FontOptions (h, bold ? juce::Font::bold : juce::Font::plain); }
+inline juce::Typeface::Ptr& skinFace (bool bold) { static juce::Typeface::Ptr r, b; return bold ? b : r; }      // the skin's own lettering, set when a skin loads
+inline juce::FontOptions font (float h, bool bold = false) { if (auto t = skinFace (bold)) return juce::FontOptions (t).withHeight (h); return ownFonts() ? juce::FontOptions (lato (bold)).withHeight (h) : juce::FontOptions (h, bold ? juce::Font::bold : juce::Font::plain); }
 inline void useFonts() { if (ownFonts()) juce::LookAndFeel::getDefaultLookAndFeel().setDefaultSansSerifTypeface (lato (false)); }      // for the text JUCE draws itself
 // what each system calls its file window
 #if JUCE_MAC

@@ -62,14 +62,26 @@ inline void lineUp (const Buffer& a, Buffer& b, double rate) {
     for (int c = 0; c < b.getNumChannels(); ++c) for (int i = 0; i < b.getNumSamples(); ++i) if (i + at >= 0 && i + at < o.getNumSamples()) o.setSample (c, i + at, b.getSample (c, i) * (best < 0 ? -1.f : 1.f));
     b = std::move (o);
 }
+// Two IRs made ready to blend: each at the right rate and level, and B lined up with A
+inline std::pair<Buffer, Buffer> pair (const IR& A, const IR& B, double rate) {
+    auto get = [&] (const IR& i) { auto b = resample (i, rate); normalise (b, rate); return b; }; auto a = get (A), b = get (B); lineUp (a, b, rate); return { std::move (a), std::move (b) };
+}
+inline Buffer blendOf (const Buffer& a, const Buffer& b, double blend) {
+    const int ch = std::max (a.getNumChannels(), b.getNumChannels()), n = std::max (a.getNumSamples(), b.getNumSamples()); Buffer out (ch, n); out.clear();
+    for (int c = 0; c < ch; ++c) { out.addFrom (c, 0, a, std::min (c, a.getNumChannels() - 1), 0, a.getNumSamples(), (float) (1 - blend)); out.addFrom (c, 0, b, std::min (c, b.getNumChannels() - 1), 0, b.getNumSamples(), (float) blend); }
+    return out;
+}
 inline Buffer mix (const IR& A, const IR& B, double blend, double rate) {
     auto get = [&] (const IR& i) { auto b = resample (i, rate); normalise (b, rate); return b; }; Buffer out;
-    if (A.ok() && B.ok()) {
-        auto a = get (A), b = get (B); lineUp (a, b, rate); const int ch = std::max (a.getNumChannels(), b.getNumChannels()), n = std::max (a.getNumSamples(), b.getNumSamples()); out.setSize (ch, n); out.clear();
-        for (int c = 0; c < ch; ++c) { out.addFrom (c, 0, a, std::min (c, a.getNumChannels() - 1), 0, a.getNumSamples(), (float) (1 - blend)); out.addFrom (c, 0, b, std::min (c, b.getNumChannels() - 1), 0, b.getNumSamples(), (float) blend); }
-    } else if (A.ok()) out = get (A); else if (B.ok()) out = get (B); else out = builtInShape (rate);
+    if (A.ok() && B.ok()) { auto [a, b] = pair (A, B, rate); out = blendOf (a, b, blend); }
+    else if (A.ok()) out = get (A); else if (B.ok()) out = get (B); else out = builtInShape (rate);
     normalise (out, rate); return out;
 }
+// The level of a blend squared is a quadratic in the blend (level is a weighted power spectrum), so three measurements give it everywhere.
+// Playing a and b through their own convolutions times gain (t) = 1 / level is then exactly mix (A, B, t), and the blend can move freely.
+struct BlendLevel { double p0 = 1, p1 = 1, x = 1;
+    static BlendLevel of (const Buffer& a, const Buffer& b, double rate) { auto sq = [&] (double t) { const double l = level (blendOf (a, b, t), rate); return l * l; }; BlendLevel k; k.p0 = sq (0); k.p1 = sq (1); k.x = 2 * sq (.5) - .5 * (k.p0 + k.p1); return k; }
+    double gain (double t) const { const double l2 = (1 - t) * (1 - t) * p0 + t * t * p1 + 2 * t * (1 - t) * x; return l2 > 1e-24 ? 1 / std::sqrt (l2) : 1; } };
 
 // --- rooms: long files that go behind the cab sound
 // The same conversion as above, but with the curve worked out once, because rooms are up to 3 seconds long

@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2022, name: Windows, targets: AmpPlugin_VST3 rigtest }
-          - { os: ubuntu-22.04, name: Linux, targets: AmpPlugin_VST3 rigtest }
-          - { os: macos-14, name: Mac, targets: AmpPlugin_VST3 AmpPlugin_AU rigtest }
+          - { os: windows-2022, name: Windows, targets: AmpPlugin_VST3 rigtest uitest }
+          - { os: ubuntu-22.04, name: Linux, targets: AmpPlugin_VST3 rigtest uitest }
+          - { os: macos-14, name: Mac, targets: AmpPlugin_VST3 AmpPlugin_AU rigtest uitest }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -36,6 +36,14 @@ jobs:
         run: |
           mkdir -p testout
           build/rigtest_artefacts/Release/rigtest test testout
+      - name: Test the window (every skin at 55%, 75%, 100% and 200%)
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p windowout
+          T=build/uitest_artefacts/Release/uitest
+          if [ "$RUNNER_OS" = Linux ]; then T="xvfb-run -a -s '-screen 0 1600x1200x24' $T"; fi
+          eval "$T windowout"
       - name: Add the credits and licence
         shell: bash
         run: |
