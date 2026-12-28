@@ -12,7 +12,7 @@ jobs:
         include:
           - { os: windows-2022, name: Windows, targets: AmpPlugin_VST3 rigtest uitest }
           - { os: ubuntu-22.04, name: Linux, targets: AmpPlugin_VST3 rigtest uitest }
-          - { os: macos-15, name: Mac, targets: AmpPlugin_VST3 AmpPlugin_AU rigtest uitest }
+          - { os: macos-15-intel, name: Mac, targets: AmpPlugin_VST3 AmpPlugin_AU rigtest uitest }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
